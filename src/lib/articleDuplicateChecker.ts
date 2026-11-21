@@ -5,6 +5,9 @@ export interface ExistingArticleRef {
   id?: string;
   title: string;
   slug?: string;
+  category?: string;
+  image_url?: string;
+  excerpt?: string;
 }
 
 export interface DuplicateCheckResult {
@@ -54,7 +57,8 @@ export async function fetchAllExistingArticles(): Promise<ExistingArticleRef[]> 
     const supabase = createClient();
     const { data, error } = await supabase
       .from('articles')
-      .select('id, title, slug');
+      .select('id, title, slug, category, image_url, excerpt')
+      .order('created_at', { ascending: false });
 
     if (!error && data) {
       data.forEach((item) => {
@@ -63,6 +67,9 @@ export async function fetchAllExistingArticles(): Promise<ExistingArticleRef[]> 
             id: item.id,
             title: item.title,
             slug: item.slug,
+            category: item.category || 'Bisnis & Teknologi',
+            image_url: item.image_url || '/projects/blog_1.png',
+            excerpt: item.excerpt || '',
           });
           if (item.slug) seenSlugs.add(item.slug.toLowerCase());
         }
@@ -79,6 +86,9 @@ export async function fetchAllExistingArticles(): Promise<ExistingArticleRef[]> 
         id: post.id,
         title: post.title,
         slug: post.slug,
+        category: post.category || 'Bisnis & Teknologi',
+        image_url: post.image || '/projects/blog_1.png',
+        excerpt: post.excerpt || '',
       });
       seenSlugs.add(post.slug.toLowerCase());
     }
@@ -88,63 +98,71 @@ export async function fetchAllExistingArticles(): Promise<ExistingArticleRef[]> 
 }
 
 /**
- * Check if candidate title or slug matches any existing articles.
- * @param title Candidate title
- * @param existingList List of existing articles
- * @param currentArticleId If editing an article, exclude self from checking
+ * Check if the candidate title is duplicate against existing articles.
  */
 export function checkArticleDuplicate(
-  title: string,
-  existingList: ExistingArticleRef[],
+  candidateTitle: string,
+  existingArticles: ExistingArticleRef[],
   currentArticleId?: string
 ): DuplicateCheckResult {
-  const trimmed = (title || '').trim();
-  if (!trimmed) {
+  const cleanCandidate = normalizeText(candidateTitle);
+  const candidateSlug = generateSlug(candidateTitle);
+
+  if (!cleanCandidate || cleanCandidate.length < 5) {
     return { isDuplicate: false, isExact: false };
   }
 
-  const normCandidate = normalizeText(trimmed);
-  const slugCandidate = generateSlug(trimmed);
+  // Filter out the current article if editing
+  const targets = existingArticles.filter(
+    (art) => !currentArticleId || art.id !== currentArticleId
+  );
 
-  for (const existing of existingList) {
-    if (currentArticleId && existing.id && existing.id === currentArticleId) {
-      continue;
-    }
+  for (const item of targets) {
+    const cleanExisting = normalizeText(item.title);
+    const existingSlug = item.slug ? item.slug.toLowerCase() : generateSlug(item.title);
 
-    const normExisting = normalizeText(existing.title);
-    const existingSlug = existing.slug ? existing.slug.toLowerCase() : generateSlug(existing.title);
-
-    // 1. Exact match (case & punctuation normalized)
-    if (normCandidate === normExisting) {
+    // Exact Title match
+    if (cleanCandidate === cleanExisting) {
       return {
         isDuplicate: true,
         isExact: true,
-        matchedTitle: existing.title,
-        matchedSlug: existing.slug,
-        reason: `Judul sudah pernah digunakan pada artikel: "${existing.title}"`,
+        matchedTitle: item.title,
+        matchedSlug: item.slug,
+        reason: 'Judul persis sama dengan artikel yang sudah ada.',
       };
     }
 
-    // 2. Slug match (identical URL slug would collide)
-    if (slugCandidate && slugCandidate === existingSlug) {
+    // Exact Slug match
+    if (candidateSlug && candidateSlug === existingSlug) {
       return {
         isDuplicate: true,
         isExact: true,
-        matchedTitle: existing.title,
-        matchedSlug: existing.slug,
-        reason: `Slug URL (/blog/${slugCandidate}) sudah ada dan akan bertabrakan dengan: "${existing.title}"`,
+        matchedTitle: item.title,
+        matchedSlug: item.slug,
+        reason: 'URL Slug yang dihasilkan bertabrakan dengan artikel yang sudah ada.',
       };
     }
 
-    // 3. Very high similarity (e.g. candidate is identical prefix/suffix with length > 25 chars)
-    if (normCandidate.length > 25 && normExisting.length > 25) {
-      if (normCandidate.startsWith(normExisting) || normExisting.startsWith(normCandidate)) {
+    // High similarity check (Token overlap)
+    const wordsA = new Set(cleanCandidate.split(' ').filter((w) => w.length > 2));
+    const wordsB = new Set(cleanExisting.split(' ').filter((w) => w.length > 2));
+
+    if (wordsA.size >= 4 && wordsB.size >= 4) {
+      let common = 0;
+      wordsA.forEach((w) => {
+        if (wordsB.has(w)) common++;
+      });
+
+      const similarity = (2 * common) / (wordsA.size + wordsB.size);
+
+      // If more than 85% overlap
+      if (similarity >= 0.85) {
         return {
           isDuplicate: true,
           isExact: false,
-          matchedTitle: existing.title,
-          matchedSlug: existing.slug,
-          reason: `Judul sangat mirip dengan artikel yang sudah terbit: "${existing.title}"`,
+          matchedTitle: item.title,
+          matchedSlug: item.slug,
+          reason: `Sangat mirip (${Math.round(similarity * 100)}% kesamaan kata) dengan artikel yang sudah ada.`,
         };
       }
     }

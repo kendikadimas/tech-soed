@@ -1,7 +1,10 @@
 "use client";
 
-import React, { useEffect, useState, useRef, useMemo } from 'react';
-import { Check, ChevronRight, List } from 'lucide-react';
+import React, { useEffect, useState, useMemo } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { Check, BookOpen, ArrowRight, ExternalLink, AlertCircle, Info } from 'lucide-react';
+import { blogPosts } from '@/lib/blogData';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // READING PROGRESS BAR
@@ -20,9 +23,9 @@ export function ReadingProgress() {
   }, []);
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-[200] h-1 bg-slate-200/60 dark:bg-slate-800/60">
+    <div className="fixed top-0 left-0 right-0 z-[200] h-1 bg-slate-200/80 dark:bg-slate-800">
       <div
-        className="h-full bg-gradient-to-r from-blue-500 via-blue-600 to-indigo-600 transition-all duration-100 ease-out"
+        className="h-full bg-blue-600 dark:bg-blue-500 transition-all duration-100 ease-out"
         style={{ width: `${progress}%` }}
       />
     </div>
@@ -30,116 +33,32 @@ export function ReadingProgress() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TABLE OF CONTENTS
+// TYPES & DATA INTERFACES
 // ─────────────────────────────────────────────────────────────────────────────
-interface TocItem {
-  id: string;
-  text: string;
-  level: 2 | 3;
+export interface ArticleRef {
+  slug: string;
+  title: string;
+  category?: string;
+  image?: string;
+  excerpt?: string;
 }
 
-function buildToc(markdown: string): TocItem[] {
-  const headingRe = /^(#{2,3})\s+(.+)$/gm;
-  const items: TocItem[] = [];
-  let match;
-  while ((match = headingRe.exec(markdown)) !== null) {
-    const level = match[1].length as 2 | 3;
-    const text = match[2].replace(/\*\*/g, '').trim();
-    const id = text
-      .toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, '')
-      .trim()
-      .replace(/\s+/g, '-');
-    items.push({ id, text, level });
-  }
-  return items;
-}
-
-export function TableOfContents({ markdown }: { markdown: string }) {
-  const [activeId, setActiveId] = useState('');
-  const [open, setOpen] = useState(false);
-  const toc = useMemo(() => buildToc(markdown), [markdown]);
-
-  useEffect(() => {
-    if (toc.length === 0) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) setActiveId(entry.target.id);
-        });
-      },
-      { rootMargin: '-20% 0px -70% 0px' }
-    );
-    toc.forEach(({ id }) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
-    return () => observer.disconnect();
-  }, [toc]);
-
-  if (toc.length < 2) return null;
-
-  return (
-    <div className="my-8 rounded-2xl border border-blue-100 dark:border-blue-900/50 bg-blue-50/60 dark:bg-blue-950/20 overflow-hidden">
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-between px-5 py-4 text-left cursor-pointer"
-      >
-        <span className="flex items-center gap-2 text-sm font-black text-blue-700 dark:text-blue-400 uppercase tracking-wider">
-          <List className="w-4 h-4" />
-          Daftar Isi Artikel
-        </span>
-        <ChevronRight
-          className={`w-4 h-4 text-blue-500 transition-transform duration-200 ${open ? 'rotate-90' : ''}`}
-        />
-      </button>
-
-      {open && (
-        <nav className="px-5 pb-5 space-y-1 border-t border-blue-100 dark:border-blue-900/40 pt-3">
-          {toc.map((item) => (
-            <a
-              key={item.id}
-              href={`#${item.id}`}
-              onClick={() => setOpen(false)}
-              className={`
-                flex items-center gap-2 py-1.5 rounded-lg px-2 text-sm transition-all
-                ${item.level === 3 ? 'ml-4 text-xs' : ''}
-                ${activeId === item.id
-                  ? 'text-blue-700 dark:text-blue-400 font-bold bg-blue-100/60 dark:bg-blue-900/30'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 font-medium'
-                }
-              `}
-            >
-              {item.level === 2 ? (
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-400 dark:bg-blue-500 shrink-0" />
-              ) : (
-                <span className="w-1 h-1 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0" />
-              )}
-              {item.text}
-            </a>
-          ))}
-        </nav>
-      )}
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// MARKDOWN BLOCK PARSER + RENDERER
-// ─────────────────────────────────────────────────────────────────────────────
+type CalloutType = 'warning' | 'info' | 'general';
 
 type Block =
   | { type: 'h2'; text: string; id: string }
   | { type: 'h3'; text: string; id: string }
-  | { type: 'h4'; text: string }
+  | { type: 'h4'; text: string; id?: string }
   | { type: 'p'; inlines: Inline[]; isLead: boolean }
   | { type: 'ul'; items: Inline[][] }
   | { type: 'ol'; items: Inline[][] }
+  | { type: 'callout'; calloutType: CalloutType; title?: string; lines: string[] }
   | { type: 'blockquote'; lines: string[] }
   | { type: 'code'; lang: string; code: string }
   | { type: 'hr' }
   | { type: 'table'; headers: string[]; rows: string[][] }
-  | { type: 'image'; src: string; alt: string };
+  | { type: 'image'; src: string; alt: string }
+  | { type: 'recommendation'; slug: string; customText?: string };
 
 type Inline =
   | { kind: 'text'; value: string }
@@ -153,7 +72,6 @@ type Inline =
 
 function parseInlines(raw: string): Inline[] {
   const result: Inline[] = [];
-  // Regex matches: <span class="blur-name">...</span>, ::blur[...], inline-code, image, link, bold+italic, bold, italic
   const re = /<span class=["']blur-name["']>([\s\S]*?)<\/span>|::blur\[(.*?)\]::|`([^`]+)`|!\[([^\]]*)\]\(([^)]+)\)|\[([^\]]+)\]\(([^)]+)\)|\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|\*([^*]+)\*/g;
   let last = 0;
   let m;
@@ -195,6 +113,9 @@ function headingId(text: string): string {
     .replace(/\s+/g, '-');
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// MARKDOWN PARSING ENGINE
+// ─────────────────────────────────────────────────────────────────────────────
 function parseMarkdown(md: string): Block[] {
   const lines = md.split('\n');
   const blocks: Block[] = [];
@@ -205,9 +126,61 @@ function parseMarkdown(md: string): Block[] {
     const raw = lines[i];
     const trimmed = raw.trim();
 
-    if (!trimmed) { i++; continue; }
+    if (!trimmed) {
+      i++;
+      continue;
+    }
 
-    // Fenced code block
+    // 1. Inline Recommendation Directives:
+    // :::recommend[slug] or :::recommend[slug|Custom Text] or [baca-juga:slug] or [rekomendasi:slug]
+    const recDirective =
+      trimmed.match(/^:::recommend\[([a-z0-9-]+)(?:\|([^\]]+))?\]:::?$/i) ||
+      trimmed.match(/^\[(?:baca-juga|rekomendasi|recommend):([a-z0-9-]+)(?:\|([^\]]+))?\]$/i);
+    if (recDirective) {
+      blocks.push({
+        type: 'recommendation',
+        slug: recDirective[1].trim().toLowerCase(),
+        customText: recDirective[2]?.trim(),
+      });
+      i++;
+      continue;
+    }
+
+    // HTML recommendation directive: <div data-recommend="slug">...</div>
+    const htmlRec = trimmed.match(/<div\s+data-recommend=["']([a-z0-9-]+)["'][^>]*>([\s\S]*?)<\/div>/i);
+    if (htmlRec) {
+      blocks.push({
+        type: 'recommendation',
+        slug: htmlRec[1].trim().toLowerCase(),
+      });
+      i++;
+      continue;
+    }
+
+    // 2. Callout container blocks :::warning or :::important or :::note or :::penting
+    const calloutMatch = trimmed.match(/^:::(warning|important|penting|perhatian|note|info)(?:\[(.*?)\])?$/i);
+    if (calloutMatch) {
+      const typeKey = calloutMatch[1].toLowerCase();
+      const customTitle = calloutMatch[2];
+      const calloutType: CalloutType =
+        typeKey === 'note' || typeKey === 'info' ? 'info' : 'warning';
+      i++;
+      const calloutLines: string[] = [];
+      while (i < lines.length && !lines[i].trim().startsWith(':::')) {
+        calloutLines.push(lines[i]);
+        i++;
+      }
+      i++; // Skip closing :::
+      blocks.push({
+        type: 'callout',
+        calloutType,
+        title: customTitle || (calloutType === 'warning' ? 'Penting' : 'Catatan'),
+        lines: calloutLines.filter((l) => l.trim().length > 0),
+      });
+      continue;
+    }
+
+    // 3. Fenced code block
     if (trimmed.startsWith('```')) {
       const lang = trimmed.slice(3).trim();
       i++;
@@ -221,40 +194,90 @@ function parseMarkdown(md: string): Block[] {
       continue;
     }
 
-    // Headings
+    // 4. Headings (Markdown & Numbered Bold Headings)
     const h4m = trimmed.match(/^####\s+(.+)$/);
     const h3m = trimmed.match(/^###\s+(.+)$/);
     const h2m = trimmed.match(/^##\s+(.+)$/);
     const h1m = trimmed.match(/^#\s+(.+)$/);
-    if (h1m) { blocks.push({ type: 'h2', text: h1m[1].replace(/\*\*/g,''), id: headingId(h1m[1]) }); i++; continue; }
-    if (h2m) { blocks.push({ type: 'h2', text: h2m[1].replace(/\*\*/g,''), id: headingId(h2m[1]) }); i++; continue; }
-    if (h3m) { blocks.push({ type: 'h3', text: h3m[1].replace(/\*\*/g,''), id: headingId(h3m[1]) }); i++; continue; }
-    if (h4m) { blocks.push({ type: 'h4', text: h4m[1].replace(/\*\*/g,'') }); i++; continue; }
+    if (h1m) { blocks.push({ type: 'h2', text: h1m[1].replace(/\*\*/g, '').trim(), id: headingId(h1m[1]) }); i++; continue; }
+    if (h2m) { blocks.push({ type: 'h2', text: h2m[1].replace(/\*\*/g, '').trim(), id: headingId(h2m[1]) }); i++; continue; }
+    if (h3m) { blocks.push({ type: 'h3', text: h3m[1].replace(/\*\*/g, '').trim(), id: headingId(h3m[1]) }); i++; continue; }
+    if (h4m) { blocks.push({ type: 'h4', text: h4m[1].replace(/\*\*/g, '').trim(), id: headingId(h4m[1]) }); i++; continue; }
 
-    // HR
-    if (/^(---|___|\*\*\*)$/.test(trimmed)) { blocks.push({ type: 'hr' }); i++; continue; }
-
-    // Standalone image
-    const imgm = trimmed.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
-    if (imgm) { blocks.push({ type: 'image', alt: imgm[1], src: imgm[2] }); i++; continue; }
-
-    // Blockquote
-    if (trimmed.startsWith('> ')) {
-      const lines2: string[] = [];
-      while (i < lines.length && lines[i].trim().startsWith('> ')) {
-        lines2.push(lines[i].trim().slice(2));
-        i++;
-      }
-      blocks.push({ type: 'blockquote', lines: lines2 });
+    // Standalone numbered bold heading line, e.g. **1. Menjangkau Pasar yang Lebih Luas**
+    const boldHeadingMatch = trimmed.match(/^\*\*([0-9]+\.\s+[^*]+)\*\*$/);
+    if (boldHeadingMatch) {
+      const hText = boldHeadingMatch[1].trim();
+      blocks.push({ type: 'h2', text: hText, id: headingId(hText) });
+      i++;
       continue;
     }
 
-    // ── Markdown table detection ────────────────────────────────────────────
-    // Handles ALL AI-generated formats (with or without separator row, with or without leading |)
-    const isSepRow = (line: string) =>
-      /^[|\s\-:=]+$/.test(line.trim()) && /\-{2,}/.test(line);
-    const isTableRow = (line: string) => {
-      const t = line.trim();
+    // 5. Horizontal Rule
+    if (/^(---|___|\*\*\*)$/.test(trimmed)) {
+      blocks.push({ type: 'hr' });
+      i++;
+      continue;
+    }
+
+    // 6. Standalone image
+    const imgm = trimmed.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+    if (imgm) {
+      blocks.push({ type: 'image', alt: imgm[1], src: imgm[2] });
+      i++;
+      continue;
+    }
+
+    // 7. Blockquote & Alert Boxes (e.g. > [!WARNING], > **Penting:**)
+    if (trimmed.startsWith('> ')) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith('> ')) {
+        quoteLines.push(lines[i].trim().slice(2).trim());
+        i++;
+      }
+
+      const firstLine = quoteLines[0] || '';
+      // Detect GitHub alerts: > [!WARNING] or > [!IMPORTANT] or > [!NOTE]
+      const ghAlert = firstLine.match(/^\[!(WARNING|IMPORTANT|CAUTION|NOTE|TIP)\]/i);
+      // Detect bold prefix: > **Penting:** or > **Perhatian:** or > ! Penting
+      const prefixAlert =
+        firstLine.match(/^\*\*(Penting|Perhatian|Warning|Peringatan):?\*\*\s*(.*)/i) ||
+        firstLine.match(/^(!\s*Penting):?\s*(.*)/i);
+
+      if (ghAlert) {
+        const alertType = ghAlert[1].toUpperCase();
+        const isWarn = alertType === 'WARNING' || alertType === 'IMPORTANT' || alertType === 'CAUTION';
+        const bodyLines = quoteLines.slice(1);
+        blocks.push({
+          type: 'callout',
+          calloutType: isWarn ? 'warning' : 'info',
+          title: isWarn ? 'Penting' : 'Catatan',
+          lines: bodyLines,
+        });
+        continue;
+      }
+
+      if (prefixAlert) {
+        const title = 'Penting';
+        const restOfFirst = prefixAlert[2]?.trim();
+        const bodyLines = restOfFirst ? [restOfFirst, ...quoteLines.slice(1)] : quoteLines.slice(1);
+        blocks.push({
+          type: 'callout',
+          calloutType: 'warning',
+          title,
+          lines: bodyLines,
+        });
+        continue;
+      }
+
+      blocks.push({ type: 'blockquote', lines: quoteLines });
+      continue;
+    }
+
+    // 8. Markdown Table detection
+    const isSepRow = (l: string) => /^[|\s\-:=]+$/.test(l.trim()) && /\-{2,}/.test(l);
+    const isTableRow = (l: string) => {
+      const t = l.trim();
       return (
         t.includes('|') &&
         !t.startsWith('>') &&
@@ -265,10 +288,8 @@ function parseMarkdown(md: string): Block[] {
       );
     };
 
-    const nextLine2 = i + 1 < lines.length ? lines[i + 1] : '';
-    const isTableStart = isTableRow(raw) && (isSepRow(nextLine2) || isTableRow(nextLine2));
-
-    if (isTableStart) {
+    const nextLine = i + 1 < lines.length ? lines[i + 1] : '';
+    if (isTableRow(raw) && (isSepRow(nextLine) || isTableRow(nextLine))) {
       const tableLines: string[] = [];
       while (i < lines.length && (isTableRow(lines[i]) || isSepRow(lines[i]))) {
         tableLines.push(lines[i].trim());
@@ -288,73 +309,61 @@ function parseMarkdown(md: string): Block[] {
       const nonSepLines = tableLines.filter((l) => !isSepRow(l));
       if (nonSepLines.length >= 1) {
         const hasSep = tableLines.some((l) => isSepRow(l));
-        let headers: string[];
-        let dataRows: string[][];
-
-        if (hasSep) {
-          const sepIdx = tableLines.findIndex((l) => isSepRow(l));
-          const headerRow = sepIdx > 0 ? tableLines[sepIdx - 1] : tableLines[0];
-          headers = parseRow(headerRow);
-          dataRows = tableLines
-            .filter((l) => !isSepRow(l) && l !== headerRow)
-            .map(parseRow);
-        } else {
-          // No separator row: first line = header, rest = data
-          headers = parseRow(nonSepLines[0]);
-          dataRows = nonSepLines.slice(1).map(parseRow);
-        }
-
-        if (headers.length > 0) {
-          blocks.push({ type: 'table', headers, rows: dataRows });
-          continue;
-        }
+        const sepIdx = tableLines.findIndex((l) => isSepRow(l));
+        const headerRow = hasSep && sepIdx > 0 ? tableLines[sepIdx - 1] : tableLines[0];
+        const headers = parseRow(headerRow);
+        const dataRows = tableLines.filter((l) => !isSepRow(l) && l !== headerRow).map(parseRow);
+        blocks.push({ type: 'table', headers, rows: dataRows });
+        continue;
       }
-      continue;
     }
 
-    // Unordered list
+    // 9. Unordered list
     if (/^\s*[-*+]\s+/.test(raw)) {
       const items: Inline[][] = [];
       while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
-        const text = lines[i].trim().replace(/^[-*+]\s+/, '');
-        items.push(parseInlines(text));
+        const itemText = lines[i].trim().replace(/^[-*+]\s+/, '');
+        items.push(parseInlines(itemText));
         i++;
       }
       blocks.push({ type: 'ul', items });
       continue;
     }
 
-    // Ordered list
+    // 10. Ordered list
     if (/^\s*\d+\.\s+/.test(raw)) {
       const items: Inline[][] = [];
       while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
-        const text = lines[i].trim().replace(/^\d+\.\s+/, '');
-        items.push(parseInlines(text));
+        const itemText = lines[i].trim().replace(/^\d+\.\s+/, '');
+        items.push(parseInlines(itemText));
         i++;
       }
       blocks.push({ type: 'ol', items });
       continue;
     }
 
-    // Paragraph — gather consecutive non-block, non-table lines
+    // 11. Paragraph
     const paraLines: string[] = [];
     while (
       i < lines.length &&
       lines[i].trim() !== '' &&
-      !/^(#{1,6}\s|>\s|\s*[-*+]\s|\s*\d+\.\s|---|```|\*\*\*|___)/.test(lines[i]) &&
-      !/^!\[[^\]]*\]\([^)]+\)$/.test(lines[i].trim()) &&
-      // stop before a table block
-      !(isTableRow(lines[i]) && i + 1 < lines.length && (isSepRow(lines[i + 1]) || isTableRow(lines[i + 1])))
+      !/^(#{1,6}\s+|>\s+|\s*[-*+]\s+|\s*\d+\.\s+|---|```|\*\*\*|___|:::|\[(?:baca-juga|rekomendasi|recommend):)/.test(
+        lines[i].trim()
+      )
     ) {
       const l = lines[i];
-      // Skip stray Excerpt/Meta Description labels
-      if (/^\*?\*?(excerpt|meta description|ringkasan singkat|deskripsi singkat)\*?\*?\s*[:/]/i.test(l.trim())) {
+      if (/^\*?\*?(excerpt|meta description|ringkasan singkat)\*?\*?\s*[:/]/i.test(l.trim())) {
         i++;
         continue;
+      }
+      // Check if it's a standalone bold heading
+      if (/^\*\*([0-9]+\.\s+[^*]+)\*\*$/.test(l.trim())) {
+        break;
       }
       paraLines.push(l);
       i++;
     }
+
     if (paraLines.length > 0) {
       const text = paraLines.join('\n');
       paraCount++;
@@ -376,14 +385,29 @@ function InlineContent({ inlines }: { inlines: Inline[] }) {
           case 'text':
             return <span key={idx}>{node.value}</span>;
           case 'bold':
-            return <strong key={idx} className="font-bold text-slate-900 dark:text-white">{node.value}</strong>;
+            return (
+              <strong key={idx} className="font-bold text-slate-900 dark:text-white">
+                {node.value}
+              </strong>
+            );
           case 'italic':
-            return <em key={idx} className="italic text-slate-600 dark:text-slate-400">{node.value}</em>;
+            return (
+              <em key={idx} className="italic text-slate-800 dark:text-slate-200">
+                {node.value}
+              </em>
+            );
           case 'bolditalic':
-            return <strong key={idx} className="font-bold italic text-slate-900 dark:text-white">{node.value}</strong>;
+            return (
+              <strong key={idx} className="font-bold italic text-slate-900 dark:text-white">
+                {node.value}
+              </strong>
+            );
           case 'code':
             return (
-              <code key={idx} className="bg-slate-100 dark:bg-slate-800 text-rose-600 dark:text-rose-400 rounded-md px-1.5 py-0.5 text-[0.85em] font-mono">
+              <code
+                key={idx}
+                className="bg-slate-100 dark:bg-slate-800 text-blue-700 dark:text-blue-300 rounded px-1.5 py-0.5 text-[0.88em] font-mono border border-slate-200 dark:border-slate-700"
+              >
                 {node.value}
               </code>
             );
@@ -392,21 +416,41 @@ function InlineContent({ inlines }: { inlines: Inline[] }) {
               <span
                 key={idx}
                 className="blur-name font-bold text-slate-800 dark:text-slate-200 cursor-default"
-                title="Nama disamarkan untuk privasi"
+                title="Informasi disamarkan untuk privasi"
               >
                 {node.value}
               </span>
             );
-          case 'link':
+          case 'link': {
+            const isInternal = node.href.startsWith('/') || node.href.includes('techsoe.com');
+            if (isInternal) {
+              const internalPath = node.href.replace(/https?:\/\/(www\.)?techsoe\.com/, '') || '/';
+              return (
+                <Link
+                  key={idx}
+                  href={internalPath}
+                  className="font-semibold text-blue-600 dark:text-blue-400 underline underline-offset-4 decoration-blue-300 dark:decoration-blue-700 hover:decoration-blue-600 dark:hover:decoration-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition-colors"
+                >
+                  {node.label}
+                </Link>
+              );
+            }
             return (
-              <a key={idx} href={node.href} target="_blank" rel="noopener noreferrer"
-                className="text-blue-600 dark:text-blue-400 font-semibold underline underline-offset-2 hover:text-blue-800 dark:hover:text-blue-300 transition-colors">
-                {node.label}
+              <a
+                key={idx}
+                href={node.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-blue-600 dark:text-blue-400 underline underline-offset-4 decoration-blue-300 dark:decoration-blue-700 hover:decoration-blue-600 dark:hover:decoration-blue-400 hover:text-blue-800 dark:hover:text-blue-300 transition-colors inline-flex items-center gap-0.5"
+              >
+                <span>{node.label}</span>
+                <ExternalLink className="w-3 h-3 inline-block shrink-0 opacity-70 ml-0.5" />
               </a>
             );
+          }
           case 'img':
             // eslint-disable-next-line @next/next/no-img-element
-            return <img key={idx} src={node.src} alt={node.alt} className="inline max-w-full rounded-xl" />;
+            return <img key={idx} src={node.src} alt={node.alt} className="inline max-w-full rounded-xl my-2" />;
         }
       })}
     </>
@@ -414,18 +458,151 @@ function InlineContent({ inlines }: { inlines: Inline[] }) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// INLINE RECOMMENDATION CARD COMPONENT ("Baca Juga")
+// ─────────────────────────────────────────────────────────────────────────────
+function InlineRecommendationCard({
+  slug,
+  customText,
+  articleMap,
+}: {
+  slug: string;
+  customText?: string;
+  articleMap?: Record<string, ArticleRef>;
+}) {
+  const normalizedSlug = slug.toLowerCase();
+  const article =
+    articleMap?.[normalizedSlug] ||
+    blogPosts.find((p) => p.slug.toLowerCase() === normalizedSlug) ||
+    (articleMap ? Object.values(articleMap).find((p) => p.slug.toLowerCase() === normalizedSlug) : undefined);
+
+  if (!article) {
+    return null; // Don't render broken recommendation cards
+  }
+
+  const title = article.title;
+  const image = article.image || '/projects/blog_1.png';
+  const category = article.category || 'Artikel Pilihan';
+  const excerpt = customText || article.excerpt || 'Pelajari pembahasan mendalam dan panduan praktis selengkapnya.';
+
+  return (
+    <div className="my-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm hover:shadow-md hover:border-blue-400 dark:hover:border-blue-500 transition-all overflow-hidden group">
+      <Link href={`/blog/${article.slug}`} className="flex flex-col sm:flex-row items-stretch gap-4 p-4 sm:p-5">
+        {/* Thumbnail */}
+        <div className="relative w-full sm:w-44 h-36 sm:h-28 rounded-xl overflow-hidden shrink-0 bg-slate-100 dark:bg-slate-800 border border-slate-100 dark:border-slate-800">
+          <Image
+            src={image}
+            alt={title}
+            fill
+            unoptimized
+            className="object-cover group-hover:scale-105 transition-transform duration-300"
+          />
+        </div>
+
+        {/* Content */}
+        <div className="flex-1 flex flex-col justify-between min-w-0">
+          <div>
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 flex items-center gap-1">
+                <BookOpen className="w-3 h-3" />
+                Baca Juga
+              </span>
+              <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 truncate">
+                {category}
+              </span>
+            </div>
+            <h4 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 leading-snug">
+              {title}
+            </h4>
+            {excerpt && (
+              <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mt-1 leading-relaxed">
+                {excerpt}
+              </p>
+            )}
+          </div>
+
+          <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 group-hover:gap-2 transition-all">
+              <span>Baca Selengkapnya</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+            <span className="text-[11px] font-medium text-slate-400">
+              TechSoe Blog
+            </span>
+          </div>
+        </div>
+      </Link>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // BLOCK RENDERER
 // ─────────────────────────────────────────────────────────────────────────────
-function BlockRenderer({ block, idx }: { block: Block; idx: number }) {
+function BlockRenderer({
+  block,
+  articleMap,
+}: {
+  block: Block;
+  articleMap?: Record<string, ArticleRef>;
+}) {
   switch (block.type) {
+    case 'recommendation':
+      return (
+        <InlineRecommendationCard
+          slug={block.slug}
+          customText={block.customText}
+          articleMap={articleMap}
+        />
+      );
+
+    case 'callout': {
+      // Matches Screenshot 4: Soft warm amber card for Penting
+      const isWarn = block.calloutType === 'warning';
+      return (
+        <div
+          className={`my-8 rounded-2xl p-6 ${
+            isWarn
+              ? 'bg-[#FFFBEB] dark:bg-amber-950/30 border border-[#FDE68A] dark:border-amber-800/50'
+              : 'bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-800/50'
+          }`}
+        >
+          {/* Header row with Icon + Title (Matches Screenshot 4: ! Penting) */}
+          <div className="flex items-center gap-2.5 mb-2.5">
+            {isWarn ? (
+              <div className="w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+                !
+              </div>
+            ) : (
+              <Info className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
+            )}
+            <h4
+              className={`font-bold text-base ${
+                isWarn ? 'text-slate-900 dark:text-amber-100' : 'text-blue-900 dark:text-blue-100'
+              }`}
+            >
+              {block.title || (isWarn ? 'Penting' : 'Catatan')}
+            </h4>
+          </div>
+
+          {/* Body Content */}
+          <div className="space-y-2 text-slate-800 dark:text-slate-200 text-[15.5px] sm:text-base leading-relaxed">
+            {block.lines.map((line, idx) => (
+              <p key={idx}>
+                <InlineContent inlines={parseInlines(line)} />
+              </p>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
     case 'h2':
       return (
         <h2
           id={block.id}
-          className="flex items-start gap-3 text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-12 mb-4 scroll-mt-28 group"
+          className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mt-12 mb-4 scroll-mt-28 tracking-tight leading-snug"
         >
-          <span className="mt-1 shrink-0 w-1 h-6 rounded-full bg-gradient-to-b from-blue-500 to-indigo-500" />
-          <span className="group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors">{block.text}</span>
+          {block.text}
         </h2>
       );
 
@@ -433,7 +610,7 @@ function BlockRenderer({ block, idx }: { block: Block; idx: number }) {
       return (
         <h3
           id={block.id}
-          className="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-200 mt-8 mb-3 scroll-mt-28 pl-0 border-b border-dashed border-slate-200 dark:border-slate-700 pb-2"
+          className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 mt-8 mb-3 scroll-mt-28 tracking-tight"
         >
           {block.text}
         </h3>
@@ -441,34 +618,30 @@ function BlockRenderer({ block, idx }: { block: Block; idx: number }) {
 
     case 'h4':
       return (
-        <h4 className="text-base font-bold text-blue-700 dark:text-blue-400 mt-6 mb-2">
+        <h4 id={block.id} className="text-base font-bold text-slate-900 dark:text-slate-100 mt-6 mb-2 scroll-mt-28">
           {block.text}
         </h4>
       );
 
     case 'p':
-      if (block.isLead) {
-        return (
-          <p className="text-lg sm:text-xl text-slate-700 dark:text-slate-300 leading-[1.9] mb-6 font-medium first-letter:text-4xl first-letter:font-black first-letter:text-blue-600 dark:first-letter:text-blue-400 first-letter:float-left first-letter:mr-2 first-letter:mt-1 first-letter:leading-none">
-            <InlineContent inlines={block.inlines} />
-          </p>
-        );
-      }
       return (
-        <p className="text-base sm:text-[1.05rem] text-slate-700 dark:text-slate-300 leading-[1.92] mb-5">
+        <p className="text-slate-800 dark:text-slate-200 text-[17px] sm:text-[18px] leading-[1.85] mb-6 font-normal">
           <InlineContent inlines={block.inlines} />
         </p>
       );
 
     case 'ul':
       return (
-        <ul className="my-5 space-y-2.5 pl-1">
+        <ul className="my-6 space-y-3 pl-2">
           {block.items.map((item, i) => (
-            <li key={i} className="flex items-start gap-3 text-base text-slate-700 dark:text-slate-300 leading-[1.8]">
-              <span className="mt-1 shrink-0 w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center">
-                <Check className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+            <li
+              key={i}
+              className="flex items-start gap-3 text-slate-800 dark:text-slate-200 text-[16.5px] sm:text-[17.5px] leading-[1.8]"
+            >
+              <span className="mt-2 shrink-0 w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400" />
+              <span>
+                <InlineContent inlines={item} />
               </span>
-              <span><InlineContent inlines={item} /></span>
             </li>
           ))}
         </ul>
@@ -476,13 +649,18 @@ function BlockRenderer({ block, idx }: { block: Block; idx: number }) {
 
     case 'ol':
       return (
-        <ol className="my-5 space-y-3 pl-1">
+        <ol className="my-6 space-y-3.5 pl-2">
           {block.items.map((item, i) => (
-            <li key={i} className="flex items-start gap-3.5 text-base text-slate-700 dark:text-slate-300 leading-[1.8]">
-              <span className="mt-0.5 shrink-0 w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center text-xs font-black shadow-sm">
+            <li
+              key={i}
+              className="flex items-start gap-3.5 text-slate-800 dark:text-slate-200 text-[16.5px] sm:text-[17.5px] leading-[1.8]"
+            >
+              <span className="mt-0.5 shrink-0 w-5 h-5 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 flex items-center justify-center text-xs font-bold">
                 {i + 1}
               </span>
-              <span><InlineContent inlines={item} /></span>
+              <span>
+                <InlineContent inlines={item} />
+              </span>
             </li>
           ))}
         </ol>
@@ -490,13 +668,10 @@ function BlockRenderer({ block, idx }: { block: Block; idx: number }) {
 
     case 'blockquote':
       return (
-        <div className="my-7 relative rounded-xl overflow-hidden bg-gradient-to-r from-blue-50 to-indigo-50/50 dark:from-blue-950/30 dark:to-indigo-950/20 border border-blue-100 dark:border-blue-900/50">
-          <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-blue-500 to-indigo-500 rounded-l-xl" />
-          <div className="pl-6 pr-5 py-4 space-y-1">
+        <div className="my-8 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border-l-4 border-blue-600 dark:border-blue-500 p-5 sm:p-6">
+          <div className="space-y-2 text-slate-700 dark:text-slate-300 text-[16.5px] leading-relaxed italic">
             {block.lines.map((line, i) => (
-              <p key={i} className="text-slate-700 dark:text-slate-300 text-base leading-relaxed">
-                {line}
-              </p>
+              <p key={i}>{line}</p>
             ))}
           </div>
         </div>
@@ -504,58 +679,49 @@ function BlockRenderer({ block, idx }: { block: Block; idx: number }) {
 
     case 'code':
       return (
-        <div className="my-6 rounded-2xl overflow-hidden border border-slate-700/50 shadow-xl">
+        <div className="my-7 rounded-2xl overflow-hidden border border-slate-800 shadow-sm">
           {block.lang && (
-            <div className="flex items-center gap-2 px-4 py-2 bg-slate-800 border-b border-slate-700">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{block.lang}</span>
+            <div className="px-5 py-2.5 bg-slate-800 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+              {block.lang}
             </div>
           )}
-          <pre className="bg-slate-900 text-slate-100 p-5 overflow-x-auto text-sm font-mono leading-relaxed">
+          <pre className="bg-slate-950 text-slate-100 p-5 overflow-x-auto text-sm font-mono leading-relaxed">
             <code>{block.code}</code>
           </pre>
         </div>
       );
 
     case 'hr':
-      return (
-        <div className="my-10 flex items-center gap-4">
-          <div className="flex-1 h-px bg-slate-200 dark:bg-slate-800" />
-          <div className="flex gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-300 dark:bg-blue-700" />
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-400 dark:bg-blue-600" />
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-300 dark:bg-blue-700" />
-          </div>
-          <div className="flex-1 h-px bg-slate-200 dark:bg-slate-800" />
-        </div>
-      );
+      return <hr className="my-10 border-slate-200 dark:border-slate-800" />;
 
     case 'image':
       return (
-        <figure className="my-8 text-center">
+        <figure className="my-10 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={block.src}
             alt={block.alt}
-            className="mx-auto max-w-full rounded-2xl shadow-lg border border-slate-100 dark:border-slate-800"
+            className="mx-auto max-w-full rounded-2xl shadow-xs border border-slate-200 dark:border-slate-800"
           />
           {block.alt && (
-            <figcaption className="mt-2.5 text-xs text-slate-400 dark:text-slate-500 italic">
+            <figcaption className="mt-2.5 text-xs text-slate-500 dark:text-slate-400 italic">
               {block.alt}
             </figcaption>
           )}
         </figure>
       );
 
+    // Matches Screenshot 3: Comparison Table with rounded container, soft header, bold first col
     case 'table':
       return (
-        <div className="my-7 overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-          <table className="min-w-full text-sm">
+        <div className="my-8 overflow-x-auto rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+          <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="bg-gradient-to-r from-[#172657] to-blue-900 text-white">
+              <tr className="bg-slate-100/90 dark:bg-slate-800/80">
                 {block.headers.map((h, i) => (
                   <th
                     key={i}
-                    className="px-4 py-3 text-left text-xs font-black uppercase tracking-wider whitespace-nowrap"
+                    className="px-6 py-4 text-sm font-bold text-slate-900 dark:text-white first:w-1/4 sm:first:w-1/3"
                   >
                     {h}
                   </th>
@@ -566,14 +732,18 @@ function BlockRenderer({ block, idx }: { block: Block; idx: number }) {
               {block.rows.map((row, ri) => (
                 <tr
                   key={ri}
-                  className={ri % 2 === 0
-                    ? 'bg-white dark:bg-slate-900'
-                    : 'bg-slate-50 dark:bg-slate-800/60'}
+                  className={`border-t border-slate-200/70 dark:border-slate-800/70 ${
+                    ri % 2 === 0 ? 'bg-white dark:bg-slate-900' : 'bg-[#F8FAFC] dark:bg-slate-850/40'
+                  }`}
                 >
                   {row.map((cell, ci) => (
                     <td
                       key={ci}
-                      className="px-4 py-3 text-slate-700 dark:text-slate-300 border-t border-slate-100 dark:border-slate-700/50 align-top"
+                      className={`px-6 py-4 text-sm leading-relaxed ${
+                        ci === 0
+                          ? 'font-bold text-slate-950 dark:text-white'
+                          : 'text-slate-700 dark:text-slate-300'
+                      }`}
                     >
                       <InlineContent inlines={parseInlines(cell)} />
                     </td>
@@ -593,18 +763,20 @@ function BlockRenderer({ block, idx }: { block: Block; idx: number }) {
 // ─────────────────────────────────────────────────────────────────────────────
 // MAIN EXPORT: ArticleRenderer
 // ─────────────────────────────────────────────────────────────────────────────
-export default function ArticleRenderer({ content }: { content: string }) {
+export default function ArticleRenderer({
+  content,
+  articleMap,
+}: {
+  content: string;
+  articleMap?: Record<string, ArticleRef>;
+}) {
   const blocks = useMemo(() => parseMarkdown(content), [content]);
-  const articleRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div ref={articleRef}>
-      <TableOfContents markdown={content} />
-      <div>
-        {blocks.map((block, idx) => (
-          <BlockRenderer key={idx} block={block} idx={idx} />
-        ))}
-      </div>
+    <div className="article-body">
+      {blocks.map((block, idx) => (
+        <BlockRenderer key={idx} block={block} articleMap={articleMap} />
+      ))}
     </div>
   );
 }

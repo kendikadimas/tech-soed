@@ -8,6 +8,21 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
+        hostname: 'techsoe.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'www.techsoe.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: '**.techsoe.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
         hostname: '**.supabase.co',
         pathname: '/**',
       },
@@ -24,6 +39,16 @@ const nextConfig: NextConfig = {
       {
         protocol: 'https',
         hostname: 'images.unsplash.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'http',
+        hostname: 'localhost',
+        pathname: '/**',
+      },
+      {
+        protocol: 'http',
+        hostname: '127.0.0.1',
         pathname: '/**',
       },
     ],

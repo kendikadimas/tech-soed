@@ -12,9 +12,7 @@ import {
   Tag,
   BookOpen,
   ChevronRight,
-  User,
-  Megaphone,
-  CheckCircle2,
+  Eye,
 } from 'lucide-react';
 import { blogPosts as defaultBlogPosts } from '@/lib/blogData';
 import { createClient } from '@/lib/supabase/client';
@@ -32,11 +30,23 @@ const getCategoryBadgeClass = (cat?: string) => {
 
 export default function BlogIndexPage() {
   const [articles, setArticles] = useState<any[]>(defaultBlogPosts);
+  const [viewsMap, setViewsMap] = useState<Record<string, number>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Semua');
   const [loading, setLoading] = useState(true);
 
-  // Fetch articles from Supabase
+  // Read URL search params on mount
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get('q') || params.get('search');
+      const cat = params.get('category');
+      if (q) setSearchQuery(q);
+      if (cat) setSelectedCategory(cat);
+    }
+  }, []);
+
+  // Fetch articles from Supabase + views from track-view API
   useEffect(() => {
     const fetchArticles = async () => {
       setLoading(true);
@@ -55,7 +65,9 @@ export default function BlogIndexPage() {
             title: art.title,
             category: art.category || 'Bisnis & Teknologi',
             excerpt: art.excerpt || '',
-            image: art.image_url || '/projects/blog_1.png',
+            image: art.image_url
+              ? art.image_url.replace(/^https?:\/\/(www\.)?techsoe\.com/, '')
+              : '/projects/blog_1.png',
             author: art.author || 'TechSoe Team',
             readTime: art.read_time || '4 Menit Baca',
             date: art.created_at
@@ -79,6 +91,16 @@ export default function BlogIndexPage() {
     };
 
     fetchArticles();
+
+    // Fetch real view counts for all articles
+    fetch('/api/track-view?all=true')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.views && typeof data.views === 'object') {
+          setViewsMap(data.views);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   // Filter Categories list
@@ -98,62 +120,44 @@ export default function BlogIndexPage() {
     return articles.filter((art) => {
       const matchCategory =
         selectedCategory === 'Semua' ||
-        art.category?.toLowerCase() === selectedCategory.toLowerCase();
+        art.category?.toLowerCase() === selectedCategory.toLowerCase() ||
+        art.category?.toLowerCase().includes(selectedCategory.toLowerCase());
+
       const matchSearch =
         !searchQuery.trim() ||
-        art.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        art.excerpt?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        art.category?.toLowerCase().includes(searchQuery.toLowerCase());
+        art.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        art.excerpt.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        art.category.toLowerCase().includes(searchQuery.toLowerCase());
+
       return matchCategory && matchSearch;
     });
   }, [articles, selectedCategory, searchQuery]);
 
-  // Featured article is the first article when viewing 'Semua' and no search query
-  const featuredArticle =
-    selectedCategory === 'Semua' && !searchQuery.trim() && filteredArticles.length > 0
-      ? filteredArticles[0]
-      : null;
-
-  // The rest of the articles for the grid
-  const gridArticles = featuredArticle
-    ? filteredArticles.slice(1)
-    : filteredArticles;
+  const featuredArticle = filteredArticles[0];
+  const gridArticles = filteredArticles.slice(1);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 transition-colors pb-24 sm:pb-32">
-      {/* ================= 1. CLEAN WHITE HERO SECTION (FULL-WIDTH) ================= */}
-      <section className="relative pt-32 sm:pt-40 pb-16 sm:pb-20 px-5 sm:px-6 overflow-hidden bg-white dark:bg-slate-950 text-slate-900 dark:text-white border-b border-slate-200/80 dark:border-slate-800">
-        {/* Soft Ambient Glows */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[350px] bg-gradient-to-b from-blue-100/80 via-indigo-50/50 to-transparent dark:from-blue-600/20 dark:via-indigo-600/10 blur-[100px] pointer-events-none" />
-        <div className="absolute top-1/4 right-10 w-[300px] h-[300px] bg-blue-100/60 dark:bg-blue-500/10 rounded-full blur-[80px] pointer-events-none" />
-
-        {/* Subtle Modern Dot Texture */}
-        <div className="absolute inset-0 bg-[radial-gradient(#e2e8f0_1.5px,transparent_1.5px)] dark:bg-[radial-gradient(#1e293b_1px,transparent_1px)] bg-[size:28px_28px] opacity-70 dark:opacity-40 pointer-events-none" />
-
-        <div className="max-w-5xl mx-auto text-center relative z-10 space-y-6">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#172657]/5 dark:bg-blue-950/60 border border-[#172657]/20 dark:border-blue-800 text-[#172657] dark:text-blue-300 text-xs font-bold tracking-wider uppercase shadow-xs">
-            <Sparkles className="w-3.5 h-3.5 text-[#172657] dark:text-blue-400 animate-pulse" />
-            <span>TechSoe Insights & Blog</span>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 pb-24 transition-colors">
+      {/* ================= 1. HERO SECTION ================= */}
+      <section className="pt-32 sm:pt-40 pb-12 sm:pb-16 px-5 sm:px-6 relative border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <div className="max-w-4xl mx-auto text-center space-y-4">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-50 dark:bg-blue-950/80 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-bold uppercase tracking-wider">
+            <Sparkles className="w-3.5 h-3.5" />
+            Wawasan &amp; Edukasi Digital
           </div>
 
-          {/* Main Headline */}
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.15] text-slate-900 dark:text-white">
-            Wawasan Digital, <br className="hidden sm:inline" />
-            <span className="text-[#172657] dark:text-blue-400">
-              Software Engineering & Bisnis
-            </span>
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white leading-[1.15] tracking-tight">
+            Blog &amp; Artikel Resmi <span className="text-blue-600 dark:text-blue-400">TechSoe</span>
           </h1>
 
-          {/* Subtitle */}
-          <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-lg max-w-2xl mx-auto leading-relaxed font-normal">
+          <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base lg:text-lg max-w-2xl mx-auto leading-relaxed">
             Eksplorasi mendalam seputar arsitektur website modern, strategi transformasi digital,
             perancangan UI/UX, dan tips teknologi dari tim engineer TechSoe.
           </p>
 
           {/* Search Box */}
           <div className="max-w-xl mx-auto pt-2">
-            <div className="relative flex items-center bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 focus-within:border-[#172657] focus-within:ring-4 focus-within:ring-[#172657]/15 rounded-2xl shadow-lg shadow-slate-200/50 dark:shadow-none transition-all">
+            <div className="relative flex items-center bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-500/10 rounded-2xl shadow-xs transition-all">
               <Search className="w-5 h-5 text-slate-400 ml-4 shrink-0" />
               <input
                 type="text"
@@ -173,7 +177,7 @@ export default function BlogIndexPage() {
             </div>
           </div>
 
-          {/* Category Filter Pills (Non-Sticky, Perfectly Aligned) */}
+          {/* Category Filter Pills */}
           <div className="flex flex-wrap items-center justify-center gap-2 pt-3">
             {categories.map((cat) => {
               const isActive = selectedCategory.toLowerCase() === cat.toLowerCase();
@@ -183,8 +187,8 @@ export default function BlogIndexPage() {
                   onClick={() => setSelectedCategory(cat)}
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-[#172657] dark:bg-blue-600 text-white shadow-md shadow-[#172657]/20 scale-105'
-                      : 'bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
+                      ? 'bg-blue-600 text-white shadow-sm scale-105'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700'
                   }`}
                 >
                   {cat}
@@ -195,14 +199,14 @@ export default function BlogIndexPage() {
         </div>
       </section>
 
-      {/* ================= 3. MAIN ARTICLES SECTION ================= */}
+      {/* ================= 2. MAIN ARTICLES SECTION ================= */}
       <main className="max-w-7xl mx-auto px-5 sm:px-6 pt-10 sm:pt-14 space-y-12">
-        {/* FEATURED ARTICLE (IF AVAILABLE) */}
+        {/* FEATURED ARTICLE */}
         {featuredArticle && (
           <div className="relative group">
             <Link
               href={`/blog/${featuredArticle.slug}`}
-              className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm hover:shadow-2xl hover:border-blue-300 dark:hover:border-blue-900 transition-all duration-300"
+              className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm hover:shadow-xl hover:border-blue-400 dark:hover:border-blue-600 transition-all duration-300"
             >
               {/* Image Preview */}
               <div className="lg:col-span-7 relative aspect-[16/9] w-full rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800">
@@ -211,10 +215,10 @@ export default function BlogIndexPage() {
                   alt={featuredArticle.title}
                   fill
                   unoptimized
-                  className="object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+                  className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                 />
                 <div className="absolute top-4 left-4">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-600 text-white text-[11px] font-extrabold uppercase tracking-wider shadow-md">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-600 text-white text-[11px] font-extrabold uppercase tracking-wider shadow-sm">
                     <Sparkles className="w-3 h-3" />
                     Artikel Unggulan
                   </span>
@@ -244,13 +248,19 @@ export default function BlogIndexPage() {
                 </div>
 
                 <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    <div className="w-7 h-7 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 flex items-center justify-center font-bold text-xs">
-                      T
-                    </div>
+                  <div className="flex items-center gap-3 text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <span>{featuredArticle.author}</span>
                     <span>&bull;</span>
                     <span>{featuredArticle.date}</span>
+                    {viewsMap[featuredArticle.slug.toLowerCase()] && (
+                      <>
+                        <span>&bull;</span>
+                        <span className="flex items-center gap-1 text-slate-600 dark:text-slate-300 font-bold">
+                          <Eye className="w-3.5 h-3.5 text-blue-500" />
+                          {viewsMap[featuredArticle.slug.toLowerCase()].toLocaleString('id-ID')}
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   <span className="inline-flex items-center gap-1 text-sm font-bold text-blue-600 dark:text-blue-400 group-hover:translate-x-1 transition-transform">
@@ -284,66 +294,77 @@ export default function BlogIndexPage() {
                   setSearchQuery('');
                   setSelectedCategory('Semua');
                 }}
-                className="px-5 py-2.5 bg-[#172657] dark:bg-blue-600 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer hover:bg-[#1f3373] transition-all"
+                className="px-5 py-2.5 bg-blue-600 text-white rounded-xl text-xs font-bold shadow-md cursor-pointer hover:bg-blue-700 transition-all"
               >
                 Reset Filter
               </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-              {gridArticles.map((post) => (
-                <Link
-                  key={post.id}
-                  href={`/blog/${post.slug}`}
-                  className="group bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between hover:shadow-xl hover:border-blue-200 dark:hover:border-blue-900 hover:-translate-y-1 transition-all duration-300"
-                >
-                  <div>
-                    {/* Thumbnail Image */}
-                    <div className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden mb-4 bg-slate-100 dark:bg-slate-800">
-                      <Image
-                        src={post.image}
-                        alt={post.title}
-                        fill
-                        unoptimized
-                        className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
-                      />
-                      <div className="absolute top-3 left-3">
-                        <span className={`px-3 py-1 rounded-full backdrop-blur-md text-[10px] font-bold border shadow-xs ${getCategoryBadgeClass(post.category)}`}>
-                          {post.category}
-                        </span>
+              {gridArticles.map((post) => {
+                const views = viewsMap[post.slug?.toLowerCase()] || 0;
+                return (
+                  <Link
+                    key={post.id || post.slug}
+                    href={`/blog/${post.slug}`}
+                    className="group bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between hover:shadow-xl hover:border-blue-400 dark:hover:border-blue-600 hover:-translate-y-1 transition-all duration-300"
+                  >
+                    <div>
+                      {/* Thumbnail Image */}
+                      <div className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden mb-4 bg-slate-100 dark:bg-slate-800">
+                        <Image
+                          src={post.image}
+                          alt={post.title}
+                          fill
+                          unoptimized
+                          className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        />
+                        <div className="absolute top-3 left-3">
+                          <span className={`px-3 py-1 rounded-full backdrop-blur-md text-[10px] font-bold border shadow-xs ${getCategoryBadgeClass(post.category)}`}>
+                            {post.category}
+                          </span>
+                        </div>
                       </div>
+
+                      {/* Metadata: Read Time & Views */}
+                      <div className="flex items-center justify-between text-slate-400 text-[11px] font-medium mb-2">
+                        <div className="flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-blue-500" />
+                          <span>{post.readTime}</span>
+                        </div>
+                        {views > 0 && (
+                          <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300 font-semibold">
+                            <Eye className="w-3 h-3 text-blue-500" />
+                            <span>{views.toLocaleString('id-ID')}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Title */}
+                      <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mb-2 leading-snug line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                        {post.title}
+                      </h3>
+
+                      {/* Excerpt */}
+                      <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm leading-relaxed line-clamp-2 mb-4">
+                        {post.excerpt}
+                      </p>
                     </div>
 
-                    {/* Metadata: Read Time */}
-                    <div className="flex items-center gap-2 text-slate-400 text-[11px] font-medium mb-2">
-                      <Clock className="w-3.5 h-3.5 text-blue-500" />
-                      <span>{post.readTime}</span>
+                    {/* Card Footer */}
+                    <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium text-[11px]">
+                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{post.date}</span>
+                      </div>
+
+                      <span className="text-blue-600 dark:text-blue-400 font-bold flex items-center gap-1 group-hover:translate-x-1 transition-transform">
+                        Baca <ChevronRight className="w-3.5 h-3.5" />
+                      </span>
                     </div>
-
-                    {/* Title */}
-                    <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mb-2 leading-snug line-clamp-2 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                      {post.title}
-                    </h3>
-
-                    {/* Excerpt */}
-                    <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm leading-relaxed line-clamp-2 mb-4">
-                      {post.excerpt}
-                    </p>
-                  </div>
-
-                  {/* Card Footer */}
-                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium text-[11px]">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{post.date}</span>
-                    </div>
-
-                    <span className="text-blue-600 dark:text-blue-400 font-bold flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-                      Baca <ChevronRight className="w-3.5 h-3.5" />
-                    </span>
-                  </div>
-                </Link>
-              ))}
+                  </Link>
+                );
+              })}
             </div>
           )}
         </div>
