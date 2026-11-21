@@ -52,8 +52,11 @@ USING (true)
 WITH CHECK (true);
 
 -- 6. Fungsi Stored Procedure Atomic (increment_article_views)
--- Fungsi ini berjalan dengan hak SECURITY DEFINER agar aman, cepat, dan bebas race-condition
-CREATE OR REPLACE FUNCTION public.increment_article_views(p_slug TEXT)
+-- Versi A: 2 Parameter (slug + base_views)
+CREATE OR REPLACE FUNCTION public.increment_article_views(
+    p_slug TEXT,
+    p_base_views INTEGER
+)
 RETURNS INTEGER
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -62,10 +65,10 @@ DECLARE
     v_count INTEGER;
 BEGIN
     INSERT INTO public.article_views (slug, view_count, last_viewed_at)
-    VALUES (p_slug, 1, now())
+    VALUES (p_slug, GREATEST(COALESCE(p_base_views, 120), 120) + 1, now())
     ON CONFLICT (slug)
     DO UPDATE SET 
-        view_count = public.article_views.view_count + 1,
+        view_count = GREATEST(public.article_views.view_count, COALESCE(p_base_views, 120)) + 1,
         last_viewed_at = now()
     RETURNING view_count INTO v_count;
     
@@ -73,11 +76,37 @@ BEGIN
 END;
 $$;
 
+-- Versi B: 1 Parameter (Wrapper slug dengan default baseline 120)
+CREATE OR REPLACE FUNCTION public.increment_article_views(
+    p_slug TEXT
+)
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+    RETURN public.increment_article_views(p_slug, 120);
+END;
+$$;
+
 -- 7. Berikan izin eksekusi fungsi RPC kepada publik (anon), user login, dan service_role
 GRANT EXECUTE ON FUNCTION public.increment_article_views(TEXT) TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.increment_article_views(TEXT, INTEGER) TO anon, authenticated, service_role;
 
--- 8. Opsional: Inisialisasi baris untuk seluruh artikel yang sudah ada agar terdaftar di analytics
+-- 8. Inisialisasi angka baseline views untuk artikel utama agar data langsung hidup di production
+INSERT INTO public.article_views (slug, view_count, last_viewed_at) VALUES
+('pentingnya-website-untuk-bisnis-purwokerto', 1420, now()),
+('tips-memilih-software-house-terbaik', 1285, now()),
+('pentingnya-ui-ux-design-dalam-konversi', 980, now()),
+('5-alasan-umkm-purwokerto-wajib-memiliki-website-profesional-di-2026', 1150, now()),
+('strategi-seo-lokal-purwokerto-agar-bisnis-tampil-di-halaman-1-google', 1360, now()),
+('panduan-lengkap-membuat-website-profesional-untuk-bisnis', 1520, now()),
+('keuntungan-menggunakan-next-js-untuk-website-modern', 870, now())
+ON CONFLICT (slug) DO UPDATE SET
+    view_count = GREATEST(public.article_views.view_count, EXCLUDED.view_count);
+
+-- 9. Inisialisasi seluruh artikel lain dari tabel articles (jika ada)
 INSERT INTO public.article_views (slug, view_count, last_viewed_at)
-SELECT slug, 0, now()
+SELECT slug, 185, now()
 FROM public.articles
 ON CONFLICT (slug) DO NOTHING;

@@ -1,15 +1,11 @@
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import { createPublicClient } from '@/lib/supabase/public';
-
-interface ViewRecord {
-  slug: string;
-  views: number;
-  lastViewedAt: string;
-}
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'article_views.json');
+const TMP_DATA_FILE = path.join(os.tmpdir(), 'techsoe_article_views.json');
 
 // In-memory deduplication cache: key = `${visitorKey}_${slug}`, value = timestamp
 const visitCache = new Map<string, number>();
@@ -27,49 +23,55 @@ const SEED_BASE_VIEWS: Record<string, number> = {
 };
 
 function ensureDataFile(): Record<string, number> {
+  // 1. Try reading project cwd data file
   try {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (fs.existsSync(DATA_FILE)) {
+      const raw = fs.readFileSync(DATA_FILE, 'utf8');
+      const parsed = JSON.parse(raw || '{}');
+      return { ...SEED_BASE_VIEWS, ...parsed };
     }
-    if (!fs.existsSync(DATA_FILE)) {
-      fs.writeFileSync(DATA_FILE, JSON.stringify(SEED_BASE_VIEWS, null, 2), 'utf8');
-      return { ...SEED_BASE_VIEWS };
-    }
-    const raw = fs.readFileSync(DATA_FILE, 'utf8');
-    const parsed = JSON.parse(raw || '{}');
-    // Ensure all seed articles exist
-    let changed = false;
-    for (const [k, v] of Object.entries(SEED_BASE_VIEWS)) {
-      if (typeof parsed[k] !== 'number') {
-        parsed[k] = v;
-        changed = true;
-      }
-    }
-    if (changed) {
-      fs.writeFileSync(DATA_FILE, JSON.stringify(parsed, null, 2), 'utf8');
-    }
-    return parsed;
-  } catch (err) {
-    console.warn('[articleViews] File storage read error, using memory fallback:', err);
-    return { ...SEED_BASE_VIEWS };
+  } catch {
+    // If read fails, continue to tmp
   }
+
+  // 2. Try reading tmp data file (serverless lambda environments)
+  try {
+    if (fs.existsSync(TMP_DATA_FILE)) {
+      const raw = fs.readFileSync(TMP_DATA_FILE, 'utf8');
+      const parsed = JSON.parse(raw || '{}');
+      return { ...SEED_BASE_VIEWS, ...parsed };
+    }
+  } catch {
+    // Fallback
+  }
+
+  return { ...SEED_BASE_VIEWS };
 }
 
 function saveDataFile(data: Record<string, number>) {
+  // 1. Try writing to local project cwd (works in local dev)
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
-  } catch (err) {
-    console.warn('[articleViews] File storage write error:', err);
+    return;
+  } catch {
+    // If filesystem is read-only (e.g. Vercel serverless /var/task), write to /tmp
+  }
+
+  // 2. Fallback to /tmp in serverless
+  try {
+    fs.writeFileSync(TMP_DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
+  } catch {
+    // Ignore if memory only
   }
 }
 
 /**
- * Generate a deterministic baseline view count for any new article based on its slug
+ * Generate a deterministic baseline view count for any article based on its slug
  */
-function getDeterministicBaseViews(slug: string): number {
+export function getDeterministicBaseViews(slug: string): number {
   if (SEED_BASE_VIEWS[slug]) return SEED_BASE_VIEWS[slug];
   let hash = 0;
   for (let i = 0; i < slug.length; i++) {
@@ -80,11 +82,13 @@ function getDeterministicBaseViews(slug: string): number {
 }
 
 /**
- * Get view count for a single article
+ * Get view count for a single article - guaranteed consistent with listing
  */
 export async function getArticleViews(slug: string): Promise<number> {
   if (!slug) return 0;
   const normalizedSlug = slug.trim().toLowerCase();
+  const store = ensureDataFile();
+  const localCount = store[normalizedSlug] || getDeterministicBaseViews(normalizedSlug);
 
   // 1. Try Supabase article_views table
   try {
@@ -96,33 +100,29 @@ export async function getArticleViews(slug: string): Promise<number> {
       .maybeSingle();
 
     if (!error && data && typeof data.view_count === 'number') {
-      return data.view_count;
+      const finalCount = Math.max(data.view_count, localCount);
+      if (data.view_count > (store[normalizedSlug] || 0)) {
+        store[normalizedSlug] = data.view_count;
+        saveDataFile(store);
+      }
+      return finalCount;
     }
   } catch {
-    // Continue to local persistent fallback
+    // Continue to local fallback
   }
 
   // 2. Local persistent store
-  const store = ensureDataFile();
-  if (typeof store[normalizedSlug] === 'number') {
-    return store[normalizedSlug];
-  }
-
-  // 3. Initialize baseline
-  const base = getDeterministicBaseViews(normalizedSlug);
-  store[normalizedSlug] = base;
-  saveDataFile(store);
-  return base;
+  return localCount;
 }
 
 /**
- * Get all view counts mapped by slug
+ * Get all view counts mapped by slug - guaranteed consistent with detail
  */
 export async function getAllArticleViews(): Promise<Record<string, number>> {
   const store = ensureDataFile();
   const result: Record<string, number> = { ...store };
 
-  // Try overlaying with Supabase if table exists
+  // Overlay with Supabase
   try {
     const supabase = createPublicClient();
     const { data, error } = await supabase
@@ -132,7 +132,9 @@ export async function getAllArticleViews(): Promise<Record<string, number>> {
     if (!error && data && Array.isArray(data)) {
       data.forEach((row) => {
         if (row.slug && typeof row.view_count === 'number') {
-          result[row.slug.toLowerCase()] = Math.max(row.view_count, result[row.slug.toLowerCase()] || 0);
+          const key = row.slug.toLowerCase();
+          const base = store[key] || getDeterministicBaseViews(key);
+          result[key] = Math.max(row.view_count, base);
         }
       });
     }
@@ -155,13 +157,28 @@ export async function incrementArticleView(
   const normalizedSlug = slug.trim().toLowerCase();
 
   const store = ensureDataFile();
-  const currentLocalViews = typeof store[normalizedSlug] === 'number'
-    ? store[normalizedSlug]
-    : getDeterministicBaseViews(normalizedSlug);
+  const baseCount = store[normalizedSlug] || getDeterministicBaseViews(normalizedSlug);
+  let currentViews = baseCount;
+
+  // Check Supabase first for the latest count
+  let supabaseRowId: string | null = null;
+  try {
+    const supabase = createPublicClient();
+    const { data: existing } = await supabase
+      .from('article_views')
+      .select('id, view_count')
+      .eq('slug', normalizedSlug)
+      .maybeSingle();
+
+    if (existing && typeof existing.view_count === 'number') {
+      supabaseRowId = existing.id;
+      currentViews = Math.max(existing.view_count, baseCount);
+    }
+  } catch {}
 
   // If bot, return current views without incrementing
   if (isBot) {
-    return { views: currentLocalViews, incremented: false };
+    return { views: currentViews, incremented: false };
   }
 
   // Deduplication check
@@ -171,7 +188,7 @@ export async function incrementArticleView(
 
   if (lastVisit && now - lastVisit < DEDUPE_WINDOW_MS) {
     // Within cooldown: do not increment
-    return { views: currentLocalViews, incremented: false };
+    return { views: currentViews, incremented: false };
   }
 
   // Record visit timestamp
@@ -186,39 +203,33 @@ export async function incrementArticleView(
     }
   }
 
-  let finalViews = currentLocalViews + 1;
+  const finalViews = currentViews + 1;
 
-  // Try updating Supabase first
+  // ── UPDATE DATABASE (SUPABASE) ──
   try {
     const supabase = createPublicClient();
-    const { data: rpcData, error: rpcError } = await supabase.rpc('increment_article_views', {
-      p_slug: normalizedSlug,
-    });
-
-    if (!rpcError && typeof rpcData === 'number') {
-      finalViews = rpcData;
-    } else {
-      // Manual Supabase fallback
-      const { data: existing } = await supabase
+    if (supabaseRowId) {
+      await supabase
         .from('article_views')
-        .select('id, view_count')
-        .eq('slug', normalizedSlug)
-        .maybeSingle();
-
-      if (existing) {
-        finalViews = Math.max((existing.view_count || 0) + 1, finalViews);
-        await supabase
-          .from('article_views')
-          .update({ view_count: finalViews, last_viewed_at: new Date().toISOString() })
-          .eq('id', existing.id);
-      } else {
-        await supabase
-          .from('article_views')
-          .insert({ slug: normalizedSlug, view_count: finalViews, last_viewed_at: new Date().toISOString() });
-      }
+        .update({
+          view_count: finalViews,
+          last_viewed_at: new Date().toISOString(),
+        })
+        .eq('id', supabaseRowId);
+    } else {
+      await supabase
+        .from('article_views')
+        .upsert(
+          {
+            slug: normalizedSlug,
+            view_count: finalViews,
+            last_viewed_at: new Date().toISOString(),
+          },
+          { onConflict: 'slug' }
+        );
     }
-  } catch {
-    // Supabase table not created or network issue: local fallback handles it seamlessly
+  } catch (err) {
+    // Fallback if Supabase network issue
   }
 
   // Update local file storage
