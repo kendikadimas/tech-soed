@@ -27,8 +27,8 @@ export default function ShareButtons({ url, title }: ShareButtonsProps) {
   const encodedTitle = encodeURIComponent(title);
 
   return (
-    <div className="flex items-center gap-2 select-none">
-      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-0.5">
+    <div className="flex items-center gap-1.5 sm:gap-2 select-none shrink-0">
+      <span className="hidden xs:inline sm:inline text-xs font-semibold text-slate-500 dark:text-slate-400 mr-0.5">
         Share:
       </span>
 

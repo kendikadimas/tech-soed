@@ -358,9 +358,9 @@ export default async function BlogPostPage({ params }: Props) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* ── BREADCRUMB ROW ── */}
-      <div className="pt-24 sm:pt-28 pb-4 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap">
+      {/* ── BREADCRUMB ROW (RESPONSIVE) ── */}
+      <div className="pt-20 sm:pt-28 pb-3 sm:pb-4 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 overflow-x-auto whitespace-nowrap no-scrollbar py-0.5">
           <Link href="/" className="hover:text-blue-600 dark:hover:text-blue-400 font-semibold transition-colors">
             Beranda
           </Link>
@@ -371,32 +371,32 @@ export default async function BlogPostPage({ params }: Props) {
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <Link
             href={`/blog?category=${encodeURIComponent(post.category)}`}
-            className="hover:text-blue-600 dark:hover:text-blue-400 font-semibold transition-colors"
+            className="hover:text-blue-600 dark:hover:text-blue-400 font-semibold transition-colors shrink-0"
           >
             {post.category}
           </Link>
           <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span className="text-slate-700 dark:text-slate-300 font-medium truncate max-w-[280px] sm:max-w-md">
+          <span className="text-slate-700 dark:text-slate-300 font-medium truncate max-w-[200px] sm:max-w-md">
             {post.title}
           </span>
         </div>
       </div>
 
       {/* ════════════════════════════════════════════════════════════════════════
-          TOP HERO SECTION (MATCHES SCREENSHOT 1: HOSTINGER BLOG STYLE)
+          TOP HERO SECTION (MOBILE REFINED: HOSTINGER BLOG STYLE)
           Left: Category Tags + Big Bold Title + Date/Read Time/Views + Author
           Right: Cover Illustration Card in soft rounded container
          ════════════════════════════════════════════════════════════════════════ */}
-      <header className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+      <header className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-4 sm:pb-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-12 items-center">
           
           {/* Left Column: Title & Meta */}
           <div className="lg:col-span-7 flex flex-col justify-center">
             {/* Tag Pills */}
-            <div className="flex flex-wrap items-center gap-2 mb-4">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-3 sm:mb-4">
               <Link
                 href={`/blog?category=${encodeURIComponent(post.category)}`}
-                className="px-3.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-950/60 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-950/60 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
               >
                 {post.category}
               </Link>
@@ -404,7 +404,7 @@ export default async function BlogPostPage({ params }: Props) {
                 <Link
                   key={tag}
                   href={`/blog?category=${encodeURIComponent(tag)}`}
-                  className="px-3.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-950/60 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                  className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-950/60 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
                 >
                   {tag}
                 </Link>
@@ -412,12 +412,12 @@ export default async function BlogPostPage({ params }: Props) {
             </div>
 
             {/* Main Article Title */}
-            <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-black text-slate-900 dark:text-white tracking-tight leading-[1.18] mb-5">
+            <h1 className="text-2xl sm:text-4xl lg:text-[2.75rem] font-black text-slate-900 dark:text-white tracking-tight leading-[1.25] sm:leading-[1.18] mb-3.5 sm:mb-5 break-words">
               {post.title}
             </h1>
 
             {/* Meta Row (Date / Read Time & Real-time View Counter) */}
-            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400 mb-4">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-3 sm:mb-4">
               <span>{post.date}</span>
               <span>/</span>
               <span>{post.readTime}</span>
@@ -427,15 +427,15 @@ export default async function BlogPostPage({ params }: Props) {
             </div>
 
             {/* Author Line */}
-            <div className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+            <div className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300">
               By <span className="text-blue-600 dark:text-blue-400 font-bold">{post.author}</span>
             </div>
           </div>
 
           {/* Right Column: Hero Cover Image Container (Soft backdrop card) */}
           <div className="lg:col-span-5">
-            <div className="relative w-full aspect-[16/10] sm:aspect-[16/11] rounded-3xl bg-blue-50/60 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 flex items-center justify-center overflow-hidden shadow-xs">
-              <div className="relative w-full h-full rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800">
+            <div className="relative w-full aspect-[16/10] sm:aspect-[16/11] rounded-2xl sm:rounded-3xl bg-blue-50/60 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 p-2.5 sm:p-5 flex items-center justify-center overflow-hidden shadow-xs">
+              <div className="relative w-full h-full rounded-xl sm:rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800">
                 <Image
                   src={post.image || '/projects/blog_1.png'}
                   alt={post.title}
@@ -450,13 +450,13 @@ export default async function BlogPostPage({ params }: Props) {
 
         </div>
 
-        {/* ── ACTION DIVIDER ROW (Kembali link on Left, Share on Right) ── */}
-        <div className="border-y border-slate-200/80 dark:border-slate-800 py-3.5 mt-8 flex flex-wrap items-center justify-between gap-4">
+        {/* ── ACTION DIVIDER ROW (Kembali link on Left, Share on Right - Mobile Compact) ── */}
+        <div className="border-y border-slate-200/80 dark:border-slate-800 py-2.5 sm:py-3.5 mt-6 sm:mt-8 flex items-center justify-between gap-2">
           <Link
             href="/blog"
-            className="inline-flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+            className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors shrink-0"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span>Kembali</span>
           </Link>
 
@@ -469,7 +469,7 @@ export default async function BlogPostPage({ params }: Props) {
           Left: Sticky Left Floating Table of Contents (Daftar Isi)
           Center: Comfortable Reading Column (~760px)
          ════════════════════════════════════════════════════════════════════════ */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6">
         <div className="flex flex-col lg:flex-row items-start gap-8 lg:gap-14">
           
           {/* ── STICKY LEFT TOC (SCREENSHOT 2) ── */}
@@ -478,23 +478,23 @@ export default async function BlogPostPage({ params }: Props) {
           {/* ── MAIN READING CONTENT (CENTER COLUMN) ── */}
           <div className="flex-1 max-w-[780px] min-w-0">
             
-            {/* Mobile Collapsible TOC */}
+            {/* Mobile Collapsible TOC (Starts closed, tap to open) */}
             <TableOfContents markdown={post.content} variant="mobile" />
 
             {/* Reading Hint / Quick Summary Banner */}
-            <div className="flex items-center justify-between pb-4 mb-6 border-b border-slate-100 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400">
-              <div className="flex items-center gap-1.5 font-medium">
-                <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                <span>TechSoe Knowledge Hub &bull; Divalidasi oleh Tim Engineer Purwokerto</span>
+            <div className="flex items-center justify-between pb-3 mb-5 sm:mb-6 border-b border-slate-100 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex items-center gap-1.5 font-medium truncate">
+                <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="truncate">TechSoe Knowledge Hub &bull; Divalidasi oleh Tim Engineer</span>
               </div>
-              <div className="hidden sm:block">
+              <div className="hidden sm:block shrink-0 ml-2">
                 <ShareButtons url={postUrl} title={post.title} />
               </div>
             </div>
 
             {/* Excerpt / Lead Paragraph */}
             {post.excerpt && (
-              <p className="text-slate-700 dark:text-slate-300 text-[18px] sm:text-[19px] leading-[1.8] mb-8 font-normal">
+              <p className="text-slate-700 dark:text-slate-300 text-[16.5px] sm:text-[19px] leading-[1.75] sm:leading-[1.8] mb-6 sm:mb-8 font-normal break-words">
                 {post.excerpt}
               </p>
             )}
@@ -505,12 +505,12 @@ export default async function BlogPostPage({ params }: Props) {
             </article>
 
             {/* Bottom Article Tags */}
-            <div className="mt-12 pt-6 border-t border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="mt-10 sm:mt-12 pt-5 sm:pt-6 border-t border-slate-200 dark:border-slate-800 space-y-2.5 sm:space-y-3">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                 <Hash className="w-3.5 h-3.5 text-blue-500" />
                 <span>Tag Terkait:</span>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5 sm:gap-2">
                 {tags.map((tag) => (
                   <Link
                     key={tag}
@@ -524,7 +524,7 @@ export default async function BlogPostPage({ params }: Props) {
             </div>
 
             {/* Bottom Share Bar */}
-            <div className="mt-8 pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div className="mt-6 sm:mt-8 pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 Sukai artikel ini?
               </span>
@@ -532,8 +532,8 @@ export default async function BlogPostPage({ params }: Props) {
             </div>
 
             {/* Author Profile Box */}
-            <div className="flex items-center gap-4 mt-8 p-6 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-200/80 dark:border-slate-800">
-              <div className="w-12 h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-lg shrink-0 shadow-xs">
+            <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 mt-6 sm:mt-8 p-4 sm:p-6 bg-slate-50 dark:bg-slate-900/60 rounded-xl sm:rounded-2xl border border-slate-200/80 dark:border-slate-800">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black text-base sm:text-lg shrink-0 shadow-xs">
                 {post.author?.charAt(0) || 'T'}
               </div>
               <div>
@@ -546,26 +546,26 @@ export default async function BlogPostPage({ params }: Props) {
               </div>
             </div>
 
-            {/* Consultation CTA Banner */}
-            <div className="mt-8 bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950 text-white rounded-2xl p-6 sm:p-8 text-center space-y-3.5 border border-slate-800 shadow-sm">
-              <h3 className="text-xl sm:text-2xl font-black tracking-tight">
+            {/* Consultation CTA Banner (Mobile Friendly with full width button stack) */}
+            <div className="mt-6 sm:mt-8 bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950 text-white rounded-xl sm:rounded-2xl p-5 sm:p-8 text-center space-y-3 sm:space-y-3.5 border border-slate-800 shadow-sm">
+              <h3 className="text-lg sm:text-2xl font-black tracking-tight">
                 Konsultasikan Kebutuhan Website Anda
               </h3>
               <p className="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto leading-relaxed">
                 Dapatkan konsultasi gratis dan rancangan estimasi biaya website profesional tanpa komitmen bersama tim engineer TechSoe Purwokerto.
               </p>
-              <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+              <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-3">
                 <a
                   href="https://wa.me/6285814174267?text=Halo%20TechSoe%2C%20saya%20tertarik%20konsultasi%20pembuatan%20website%20setelah%20membaca%20artikel%20blog."
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-3d-base btn-3d-green min-h-[42px] px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold tracking-wider flex items-center gap-2"
+                  className="btn-3d-base btn-3d-green w-full sm:w-auto min-h-[42px] px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold tracking-wider flex items-center justify-center gap-2"
                 >
                   <span>Konsultasi via WhatsApp</span>
                 </a>
                 <Link
                   href="/#portfolio"
-                  className="btn-3d-base btn-3d-white min-h-[42px] px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold tracking-wider"
+                  className="btn-3d-base btn-3d-white w-full sm:w-auto min-h-[42px] px-6 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold tracking-wider flex items-center justify-center"
                 >
                   <span>Lihat Portofolio</span>
                 </Link>
@@ -574,16 +574,16 @@ export default async function BlogPostPage({ params }: Props) {
 
             {/* Prev / Next Article Navigation Cards */}
             {(prevPost || nextPost) && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8 pt-6 border-t border-slate-200 dark:border-slate-800">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mt-6 sm:mt-8 pt-5 sm:pt-6 border-t border-slate-200 dark:border-slate-800">
                 {prevPost ? (
                   <Link
                     href={`/blog/${prevPost.slug}`}
-                    className="group p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 transition-all bg-slate-50/50 dark:bg-slate-900/40"
+                    className="group p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 transition-all bg-slate-50/50 dark:bg-slate-900/40"
                   >
                     <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">
                       &larr; Artikel Sebelumnya
                     </p>
-                    <p className="text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 leading-snug">
+                    <p className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 leading-snug">
                       {prevPost.title}
                     </p>
                   </Link>
@@ -594,12 +594,12 @@ export default async function BlogPostPage({ params }: Props) {
                 {nextPost ? (
                   <Link
                     href={`/blog/${nextPost.slug}`}
-                    className="group p-4 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 transition-all bg-slate-50/50 dark:bg-slate-900/40 text-right"
+                    className="group p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 transition-all bg-slate-50/50 dark:bg-slate-900/40 text-right"
                   >
                     <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1">
                       Artikel Selanjutnya &rarr;
                     </p>
-                    <p className="text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 leading-snug">
+                    <p className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2 leading-snug">
                       {nextPost.title}
                     </p>
                   </Link>
@@ -614,7 +614,7 @@ export default async function BlogPostPage({ params }: Props) {
         </div>
 
         {/* ════════════════════════════════════════════════════════════════════════
-            EXPLORE OUR OTHER ARTICLES (MATCHES SCREENSHOT 5)
+            EXPLORE OUR OTHER ARTICLES (MOBILE REFINED: SCREENSHOT 5)
             Category filter pills + 2-Column Horizontal Cards Grid with Thumbnails
            ════════════════════════════════════════════════════════════════════════ */}
         <ExploreArticles

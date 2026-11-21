@@ -61,7 +61,8 @@ export default function TableOfContents({
   variant = 'sticky',
 }: TableOfContentsProps) {
   const [activeId, setActiveId] = useState<string>('');
-  const [isOpen, setIsOpen] = useState<boolean>(true);
+  // On mobile, collapse by default so the reader doesn't have to scroll past 10+ headings
+  const [isOpen, setIsOpen] = useState<boolean>(variant !== 'mobile');
   const toc = useMemo(() => buildToc(markdown), [markdown]);
 
   useEffect(() => {
@@ -91,28 +92,32 @@ export default function TableOfContents({
 
   if (toc.length < 2) return null;
 
-  // ── MOBILE VARIANT (Collapsible Card at Top) ──
+  // ── MOBILE VARIANT (Compact Collapsible Accordion at Top) ──
   if (variant === 'mobile') {
     return (
-      <div className="lg:hidden mb-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 overflow-hidden">
+      <div className="lg:hidden mb-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 overflow-hidden shadow-xs">
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
-          className="w-full flex items-center justify-between px-5 py-3.5 text-left cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors"
+          className="w-full flex items-center justify-between px-4 py-3 text-left cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800/50 transition-colors"
         >
-          <span className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-            <List className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            Daftar Isi
-          </span>
-          {isOpen ? (
-            <ChevronUp className="w-4 h-4 text-slate-500" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-slate-500" />
-          )}
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
+            <List className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span>Daftar Isi Artikel</span>
+            <span className="text-[11px] font-normal text-slate-400">({toc.length} Bagian)</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400">
+            <span>{isOpen ? 'Tutup' : 'Lihat'}</span>
+            {isOpen ? (
+              <ChevronUp className="w-4 h-4 text-blue-600" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-blue-600" />
+            )}
+          </div>
         </button>
 
         {isOpen && (
-          <nav className="px-5 pb-4 pt-1 space-y-1 border-t border-slate-200 dark:border-slate-800">
+          <nav className="px-4 pb-3.5 pt-1 space-y-0.5 border-t border-slate-200/80 dark:border-slate-800 max-h-72 overflow-y-auto">
             {toc.map((item) => {
               const isActive = activeId === item.id;
               return (
@@ -121,11 +126,11 @@ export default function TableOfContents({
                   href={`#${item.id}`}
                   onClick={() => setIsOpen(false)}
                   className={`
-                    block py-1.5 text-sm transition-colors
-                    ${item.level === 3 ? 'pl-4 text-xs' : 'pl-2'}
+                    block py-1.5 text-sm transition-colors rounded-lg px-2
+                    ${item.level === 3 ? 'pl-5 text-xs' : 'pl-2 text-[13.5px]'}
                     ${
                       isActive
-                        ? 'text-blue-600 dark:text-blue-400 font-bold'
+                        ? 'text-blue-600 dark:text-blue-400 font-bold bg-blue-50/70 dark:bg-blue-950/40'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                     }
                   `}
