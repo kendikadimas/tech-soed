@@ -18,12 +18,17 @@ import {
   ContactSection,
 } from './components';
 import type { ProjectItem } from '@/lib/projects';
+import type { PublishedArticle } from '@/lib/articles';
 
 interface LandingPageClientProps {
   initialProjects?: ProjectItem[];
+  initialArticles?: PublishedArticle[];
 }
 
-export default function LandingPageClient({ initialProjects }: LandingPageClientProps) {
+export default function LandingPageClient({
+  initialProjects,
+  initialArticles,
+}: LandingPageClientProps) {
   const [scrolled, setScrolled] = useState(false);
   const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState({ name: '', price: '', category: '' });
@@ -83,7 +88,7 @@ export default function LandingPageClient({ initialProjects }: LandingPageClient
         <PricingSection onOrderClick={handleOrderClick} />
         <OrderProcessSection />
         <TestimonialsSection />
-        <LatestArticles />
+        <LatestArticles initialArticles={initialArticles} />
         <FaqSection />
         <CtaSection />
       </div>

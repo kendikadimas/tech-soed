@@ -1,15 +1,16 @@
 import { MetadataRoute } from 'next';
-import { createPublicClient } from '@/lib/supabase/public';
 import { getPortfolioImageUrls } from '@/lib/projects';
-import { blogPosts } from '@/lib/blogData';
+import { getPublishedArticles } from '@/lib/articles';
 
 export const revalidate = 60;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = 'https://techsoe.com';
 
-  // Retrieve dynamic portfolio images from Supabase storage / database
-  const portfolioImages = await getPortfolioImageUrls();
+  const [portfolioImages, articles] = await Promise.all([
+    getPortfolioImageUrls(),
+    getPublishedArticles(),
+  ]);
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {
@@ -21,9 +22,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: `${baseUrl}/blog`,
-      lastModified: new Date(),
+      lastModified: articles[0]?.updatedAtIso ? new Date(articles[0].updatedAtIso) : new Date(),
       changeFrequency: 'daily',
-      priority: 0.9,
+      priority: 0.95,
     },
     {
       url: `${baseUrl}/tentang`,
@@ -45,41 +46,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  let articleRoutes: MetadataRoute.Sitemap = [];
-
-  try {
-    const supabase = createPublicClient();
-    const { data: articles } = await supabase
-      .from('articles')
-      .select('slug, updated_at, created_at, image_url')
-      .eq('published', true);
-
-    if (articles && articles.length > 0) {
-      articleRoutes = articles.map((art) => ({
-        url: `${baseUrl}/blog/${art.slug}`,
-        lastModified: new Date(art.updated_at || art.created_at || new Date()),
-        changeFrequency: 'weekly',
-        priority: 0.8,
-        images: art.image_url
-          ? [art.image_url.startsWith('http') ? art.image_url : `${baseUrl}${art.image_url.startsWith('/') ? '' : '/'}${art.image_url}`]
-          : undefined,
-      }));
-    } else {
-      articleRoutes = blogPosts.map((post) => ({
-        url: `${baseUrl}/blog/${post.slug}`,
-        lastModified: new Date(),
-        changeFrequency: 'weekly',
-        priority: 0.8,
-      }));
-    }
-  } catch (err) {
-    articleRoutes = blogPosts.map((post) => ({
-      url: `${baseUrl}/blog/${post.slug}`,
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 0.8,
-    }));
-  }
+  const articleRoutes: MetadataRoute.Sitemap = articles.map((art) => ({
+    url: `${baseUrl}/blog/${art.slug}`,
+    lastModified: new Date(art.updatedAtIso || art.publishedAtIso),
+    changeFrequency: 'weekly',
+    priority: 0.85,
+    images: art.image
+      ? [
+          art.image.startsWith('http')
+            ? art.image
+            : `${baseUrl}${art.image.startsWith('/') ? '' : '/'}${art.image}`,
+        ]
+      : undefined,
+  }));
 
   return [...staticRoutes, ...articleRoutes];
 }

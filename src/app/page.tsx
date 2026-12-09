@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getPortfolioProjects } from '@/lib/projects';
+import { getPublishedArticles } from '@/lib/articles';
 import LandingPageClient from './LandingPageClient';
 
 export const revalidate = 60;
@@ -38,9 +39,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function LandingPage() {
-  const projects = await getPortfolioProjects();
+  const [projects, articles] = await Promise.all([
+    getPortfolioProjects(),
+    getPublishedArticles('short'),
+  ]);
 
   return (
-    <LandingPageClient initialProjects={projects} />
+    <LandingPageClient
+      initialProjects={projects}
+      initialArticles={articles.slice(0, 3)}
+    />
   );
 }

@@ -23,6 +23,10 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://techsoe.com"),
   alternates: {
     canonical: "/",
+    types: {
+      "application/rss+xml": "https://techsoe.com/feed.xml",
+      "text/plain": "https://techsoe.com/llms.txt",
+    },
   },
   title: "TechSoe - Jasa Pembuatan Website Purwokerto Paling Murah & Profesional | Mulai Rp 300rb",
   description: "Jasa pembuatan website Purwokerto paling murah & profesional mulai Rp 300.000,- garansi selamanya. Solusi bikin website kilat, aplikasi mobile, sistem informasi, SEO-friendly gratis domain & hosting.",

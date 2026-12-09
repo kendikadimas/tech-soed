@@ -6,9 +6,18 @@ import { ArrowRight, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { blogPosts } from '@/lib/blogData';
 import { createClient } from '@/lib/supabase/client';
+import type { PublishedArticle } from '@/lib/articles';
 
-export default function LatestArticles() {
-  const [posts, setPosts] = useState<any[]>([...blogPosts].reverse().slice(0, 3));
+interface LatestArticlesProps {
+  initialArticles?: PublishedArticle[];
+}
+
+export default function LatestArticles({ initialArticles }: LatestArticlesProps = {}) {
+  const [posts, setPosts] = useState<any[]>(
+    initialArticles && initialArticles.length > 0
+      ? initialArticles
+      : [...blogPosts].reverse().slice(0, 3)
+  );
 
   useEffect(() => {
     const fetchLatest = async () => {

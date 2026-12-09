@@ -12,12 +12,14 @@ import TableOfContents from './TableOfContents';
 import ExploreArticles, { ExploreArticleItem } from './ExploreArticles';
 import { createPublicClient } from '@/lib/supabase/public';
 import { getAllArticleViews, getArticleViews } from '@/lib/articleViews';
+import { getPublishedArticleBySlug, getPublishedArticles } from '@/lib/articles';
 
 type Props = {
   params: Promise<{ slug: string }>;
 };
 
 export const dynamicParams = true;
+export const revalidate = 60;
 
 // Unified article structure
 interface PostItem {
@@ -31,113 +33,23 @@ interface PostItem {
   date: string;
 }
 
-// Normalize image URL so local techsoe.com paths map cleanly to relative paths
-function normalizeImageUrl(url?: string): string {
-  if (!url) return '/projects/blog_1.png';
-  if (url.startsWith('https://techsoe.com/') || url.startsWith('http://techsoe.com/')) {
-    return url.replace(/^https?:\/\/(www\.)?techsoe\.com/, '');
-  }
-  return url;
-}
-
 // Fetch all articles (Supabase published + static fallback)
 async function getAllPosts(): Promise<PostItem[]> {
-  try {
-    const supabase = createPublicClient();
-    const { data, error } = await supabase
-      .from('articles')
-      .select('id, slug, title, category, image_url, excerpt, created_at, read_time')
-      .eq('published', true)
-      .order('created_at', { ascending: false });
-
-    if (!error && data && data.length > 0) {
-      const dbPosts: PostItem[] = data.map((d) => ({
-        id: d.id,
-        slug: d.slug,
-        title: d.title,
-        category: d.category || 'Bisnis & Teknologi',
-        excerpt: d.excerpt || '',
-        image: normalizeImageUrl(d.image_url),
-        readTime: d.read_time || '4 Menit Baca',
-        date: d.created_at
-          ? new Date(d.created_at).toLocaleDateString('id-ID', {
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-            })
-          : 'Terbaru',
-      }));
-
-      const staticMapped: PostItem[] = blogPosts.map((p) => ({
-        id: p.id,
-        slug: p.slug,
-        title: p.title,
-        category: p.category,
-        excerpt: p.excerpt,
-        image: normalizeImageUrl(p.image),
-        readTime: p.readTime,
-        date: p.date,
-      }));
-
-      const seen = new Set(dbPosts.map((p) => p.slug));
-      return [...dbPosts, ...staticMapped.filter((p) => !seen.has(p.slug))];
-    }
-  } catch (e) {
-    // Fallback to static
-  }
-
-  return blogPosts.map((p) => ({
+  const articles = await getPublishedArticles('short');
+  return articles.map((p) => ({
     id: p.id,
     slug: p.slug,
     title: p.title,
     category: p.category,
     excerpt: p.excerpt,
-    image: normalizeImageUrl(p.image),
+    image: p.image,
     readTime: p.readTime,
     date: p.date,
   }));
 }
 
 async function getPost(slug: string) {
-  try {
-    const supabase = createPublicClient();
-    const { data, error } = await supabase
-      .from('articles')
-      .select('*')
-      .eq('slug', slug)
-      .eq('published', true)
-      .maybeSingle();
-
-    if (!error && data) {
-      return {
-        id: data.id,
-        slug: data.slug,
-        title: data.title,
-        category: data.category || 'Bisnis & Teknologi',
-        excerpt: data.excerpt || '',
-        content: data.content || '',
-        author: data.author || 'TechSoe Team',
-        image: normalizeImageUrl(data.image_url),
-        readTime: data.read_time || '5 menit Dibaca',
-        date: data.created_at
-          ? new Date(data.created_at).toLocaleDateString('id-ID', {
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-            })
-          : 'Terbaru',
-      };
-    }
-  } catch (e) {
-    console.warn('Error fetching article from Supabase, falling back to static:', e);
-  }
-
-  const staticPost = blogPosts.find((p) => p.slug === slug);
-  if (!staticPost) return null;
-  return {
-    ...staticPost,
-    image: normalizeImageUrl(staticPost.image),
-  };
+  return getPublishedArticleBySlug(slug);
 }
 
 // Generate article tags from title + category
@@ -148,7 +60,7 @@ function generateTags(title: string, category: string): string[] {
   const stopwords = new Set([
     'dan', 'untuk', 'yang', 'di', 'ke', 'dari', 'dengan', 'pada', 'adalah',
     'ini', 'itu', 'juga', 'atau', 'dalam', 'bagi', 'akan', 'para', 'cara',
-    'apa', 'bagaimana', 'mengapa', 'sebuah', 'suatu', 'saat', 'era', 'pada',
+    'apa', 'bagaimana', 'mengapa', 'sebuah', 'suatu', 'saat', 'era',
     'the', 'and', 'for', 'with', 'in', 'of', 'to', 'a', 'an',
   ]);
 
@@ -191,8 +103,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       post.title,
       post.category,
       'jasa pembuatan website purwokerto',
+      'partner digital professional',
       'software house banyumas',
       'techsoe blog',
+      'pembuatan web aplikasi',
     ],
     openGraph: {
       title: post.title,
@@ -209,9 +123,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         },
       ],
       type: 'article',
-      publishedTime: post.date,
+      publishedTime: post.publishedAtIso,
+      modifiedTime: post.updatedAtIso,
       authors: [post.author || 'TechSoe Team'],
       section: post.category,
+    },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        'max-snippet': -1,
+        'max-image-preview': 'large',
+        'max-video-preview': -1,
+      },
     },
     twitter: {
       card: 'summary_large_image',
@@ -279,7 +205,7 @@ export default async function BlogPostPage({ params }: Props) {
   // Tags
   const tags = generateTags(post.title, post.category);
 
-  // Formatted articles for Explore Section (Screenshot 5)
+  // Formatted articles for Explore Section
   const exploreArticles: ExploreArticleItem[] = allPosts.map((p) => ({
     slug: p.slug,
     title: p.title,
@@ -290,7 +216,14 @@ export default async function BlogPostPage({ params }: Props) {
     views: allViews[p.slug.toLowerCase()] || 120,
   }));
 
-  // Schema.org Structured Data
+  // Schema.org Structured Data (optimized for Search Engines & AI Crawlers)
+  const plainBody = post.content
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/[#>*_`~|-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const wordCount = plainBody.split(/\s+/).filter(Boolean).length;
+
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -298,7 +231,14 @@ export default async function BlogPostPage({ params }: Props) {
       headline: post.title,
       description: post.excerpt,
       image: imageUrl,
-      datePublished: post.date,
+      datePublished: post.publishedAtIso,
+      dateModified: post.updatedAtIso,
+      inLanguage: 'id-ID',
+      articleSection: post.category,
+      keywords: tags.join(', '),
+      wordCount,
+      isAccessibleForFree: true,
+      articleBody: plainBody,
       author: {
         '@type': 'Organization',
         name: post.author || 'TechSoe Team',

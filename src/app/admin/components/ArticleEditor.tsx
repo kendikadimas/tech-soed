@@ -273,13 +273,22 @@ export default function ArticleEditor({ articleId }: ArticleEditorProps) {
           .update(form)
           .eq('id', articleId);
         if (error) throw error;
-        showToast('success', 'Artikel berhasil diperbarui!');
+        showToast('success', 'Artikel berhasil diperbarui & dikirim ke mesin pencari/AI!');
       } else {
         const { error } = await supabase
           .from('articles')
           .insert([form]);
         if (error) throw error;
-        showToast('success', 'Artikel baru berhasil dibuat!');
+        showToast('success', 'Artikel baru berhasil dipublikasikan & dikirim ke mesin pencari/AI!');
+      }
+
+      // Immediately refresh SSR/Sitemap/llms.txt/RSS and ping IndexNow (Bing / ChatGPT Search)
+      if (form.published) {
+        fetch('/api/seo/ping', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug: form.slug }),
+        }).catch(() => {});
       }
 
       setTimeout(() => {
