@@ -32,6 +32,7 @@ import {
   Building2,
   Megaphone,
   Handshake,
+  List,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { blogPosts as defaultBlogPosts } from '@/lib/blogData';
@@ -40,6 +41,7 @@ import AiPromptModal from './components/AiPromptModal';
 import TestimonialModal, { TestimonialData } from './components/TestimonialModal';
 import ClientModal, { ClientData } from './components/ClientModal';
 import QuickNewsModal from './components/QuickNewsModal';
+import ArticleTitlesModal from './components/ArticleTitlesModal';
 
 // 8 Default Hero Projects
 const defaultProjects = [
@@ -118,6 +120,7 @@ function AdminDashboardContent() {
   const [loading, setLoading] = useState(true);
   const [isPromptModalOpen, setIsPromptModalOpen] = useState(false);
   const [isQuickNewsModalOpen, setIsQuickNewsModalOpen] = useState(false);
+  const [isTitlesModalOpen, setIsTitlesModalOpen] = useState(false);
   const [isTestimonialModalOpen, setIsTestimonialModalOpen] = useState(false);
   const [editingTestimonial, setEditingTestimonial] = useState<TestimonialData | null>(null);
   const [isClientModalOpen, setIsClientModalOpen] = useState(false);
@@ -538,7 +541,15 @@ function AdminDashboardContent() {
               Daftar Artikel Blog ({articles.length})
             </h2>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsTitlesModalOpen(true)}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold border border-indigo-200 transition cursor-pointer shadow-xs"
+                title="Lihat daftar seluruh judul artikel, ekspor TXT/CSV, atau salin prompt anti-duplikat untuk ChatGPT"
+              >
+                <List className="w-3.5 h-3.5" /> Lihat &amp; Ekspor Judul ({articles.length})
+              </button>
               <button
                 onClick={handleSeedArticles}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold border border-blue-200 transition cursor-pointer"
@@ -662,6 +673,13 @@ function AdminDashboardContent() {
               ))}
             </div>
           )}
+
+          {/* Modal Lihat & Ekspor Semua Judul Artikel untuk ChatGPT / SEO */}
+          <ArticleTitlesModal
+            isOpen={isTitlesModalOpen}
+            onClose={() => setIsTitlesModalOpen(false)}
+            articles={articles}
+          />
         </div>
       )}
 
